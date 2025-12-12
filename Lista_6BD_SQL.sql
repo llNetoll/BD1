@@ -1,3 +1,5 @@
+
+
 --(A)
 CREATE TABLE ZONA_SECAO (
     NUM_ZONA INT NOT NULL,
@@ -79,7 +81,9 @@ VALUES (5, 10, 555, 1000);
 INSERT INTO ZONA_SECAO (NUM_ZONA, NUM_SECAO, NOME_ZONA_SECAO, QTD_ELEITORES)
 VALUES (7, 99, 'ZONA TESTE', 300);
 
---(G)
+--(G) Alterar a quantidade de votos, multiplicando por 2, para os candidatos a governador
+--    (código do cargo = 1) e do Partido Democrático (código de partido = PD)
+
 INSERT INTO CARGO (COD_CARGO, NOME_CARGO)
 VALUES (1, 'GOVERNADOR');
 
@@ -95,9 +99,89 @@ VALUES (6, 11, 'ZONA611', 8000);
 INSERT INTO VOTACAO (NUM_ZONA, NUM_SECAO, NUM_CANDIDATO, QTD_VOTOS)
 VALUES (6, 11, 23, 100);
 
-UPDATE VOTACAO
-SET QTD_VOTOS =  QTD_VOTOS * 2
+UPDATE VOTACAO AS V
+SET QTD_VOTOS = V.QTD_VOTOS * 2
+FROM CANDIDATO AS C               -- 1. Traz a tabela aqui
+WHERE V.NUM_CANDIDATO = C.NUM_CANDIDATO  -- 2. Faz o "Join" aqui
+  AND C.COD_CARGO = 1
+  AND C.COD_PARTIDO = 'PD';
 
-SELECT QTD_VOTOS
-FROM VOTACAO
+--h) Alterar a quantidade de eleitores, somando 100, para as zonas/seções onde ocorreu
+--   votação para candidatos ao Senado (código do cargo = 4)
+
+UPDATE ZONA_SECAO ZC
+SET QTD_ELEITORES = ZC.QTD_ELEITORES + 100
+FROM VOTACAO V, CANDIDATO C
 WHERE
+	ZC.NUM_ZONA = V.NUM_ZONA
+	AND ZC.NUM_SECAO = V.NUM_SECAO
+	AND V.NUM_CANDIDATO = C.NUM_CANDIDATO
+	AND C.COD_CARGO = 4
+
+SELECT ZC.NOME_ZONA_SECAO, ZC.QTD_ELEITORES, C.COD_CARGO
+FROM ZONA_SECAO ZC
+INNER JOIN VOTACAO V
+ON ZC.NUM_ZONA = V.NUM_ZONA AND ZC.NUM_SECAO = V.NUM_SECAO
+INNER JOIN CANDIDATO C
+ON C.NUM_CANDIDATO = V.NUM_CANDIDATO
+WHERE C.COD_CARGO = 4
+
+--i) Apagar todos os cargos que não possuem candidatos;
+INSERT INTO CARGO (COD_CARGO,NOME_CARGO)
+VALUES (7, 'PREFEITO');
+
+INSERT INTO CARGO (COD_CARGO,NOME_CARGO)
+VALUES (8, 'VEREADOR');
+
+DELETE FROM CARGO CG  -- Tabela de Fora (Pai)
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM CANDIDATO C 
+    WHERE C.COD_CARGO = CG.COD_CARGO -- <--- ISSO É A CORRELAÇÃO!
+);
+
+--j) Apagar as zonas/seções que possuam menos de 1.000 eleitores e que o nome comecem com a letra “A”;
+SELECT * FROM ZONA_SECAO
+
+INSERT INTO ZONA_SECAO (NUM_ZONA, NUM_SECAO, NOME_ZONA_SECAO, QTD_ELEITORES)
+VALUES (9, 30, 'AZONA930', 500);
+
+DELETE FROM ZONA_SECAO ZC
+WHERE NOME_ZONA_SECAO LIKE 'A%'
+AND QTD_ELEITORES < 1000
+
+--k) Selecionar nome do partido, nome do candidato e nome do cargo, em ordem alfabética do nome do partido;
+SELECT P.NOME_PARTIDO, C.NOME_CANDIDATO, CG.NOME_CARGO
+FROM PARTIDO P
+INNER JOIN CANDIDATO C
+ON P.COD_PARTIDO = C.COD_PARTIDO
+INNER JOIN CARGO CG
+ON C.COD_CARGO = CG.COD_CARGO
+ORDER BY NOME_PARTIDO
+
+--l) Selecionar código e nome do partido, nome do cargo e a quantidade de candidatos por partido, para cada cargo; 
+SELECT P.NOME_PARTIDO, P.COD_PARTIDO, CG.NOME_CARGO, COUNT(NUM_CANDIDATO) AS QUANT_CANDIDATOS
+FROM PARTIDO P
+INNER JOIN CANDIDATO C
+ON P.COD_PARTIDO = C.COD_PARTIDO
+INNER JOIN CARGO CG
+ON C.COD_CARGO = CG.COD_CARGO
+GROUP BY P.COD_PARTIDO, CG.NOME_CARGO
+
+--m) Selecionar as zonas/seções onde não ocorreu votação;
+INSERT INTO ZONA_SECAO (NUM_ZONA, NUM_SECAO, NOME_ZONA_SECAO, QTD_ELEITORES)
+VALUES (1, 70, 'ZONA170', 1500);
+
+INSERT INTO VOTACAO (NUM_ZONA, NUM_SECAO, NUM_CANDIDATO, QTD_VOTOS)
+VALUES (1, 70, 23, 0);
+
+SELECT * FROM ZONA_SECAO ZC
+INNER JOIN VOTACAO V
+ON ZC.NUM_ZONA = V.NUM_ZONA
+AND ZC.NUM_SECAO = V.NUM_SECAO
+WHERE QTD_VOTOS = 0
+
+--n) Selecionar número do candidato, nome do candidato, nome do cargo, nome do partido e quantidade total de votos de cada candidato, apenas para os candidatos que tiveram
+--   uma votação superior 100.000 votos;
+
+
